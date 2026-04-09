@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Task Forge</title>
+    <meta name="description" content="A full-stack task manager powered by Rust and a modern browser UI." />
+    <link rel="stylesheet" href="/assets/styles.css?v=20260410" />
+    <script defer src="/assets/app.js?v=20260410"></script>
+  </head>
+  <body>
+    <div class="backdrop"></div>
+    <main class="shell">
+      <section class="hero card">
+        <div>
+          <p class="eyebrow">Rust backend + HTML, CSS, JS frontend</p>
+          <h1>Task Forge</h1>
+          <p class="lede">
+            Turn quick notes into a clean task board with local JSON persistence and a fast Axum API.
+          </p>
+        </div>
+        <div class="status-panel">
+          <span class="status-dot"></span>
+          <span id="healthText">Connecting to backend...</span>
+        </div>
+      </section>
+
+      <section class="grid">
+        <article class="card composer">
+          <div class="section-head">
+            <div>
+              <h2 id="formTitle">Add task</h2>
+              <p>Capture a title, description, and priority. Switch to edit mode from any task.</p>
+            </div>
+          </div>
+          <form id="taskForm" class="task-form">
+            <label class="field field-full">
+              <span>Title</span>
+              <input id="taskInput" type="text" maxlength="120" placeholder="Plan sprint review, ship login fix, write docs..." autocomplete="off" required />
+            </label>
+
+            <label class="field field-full">
+              <span>Description</span>
+              <textarea id="taskDescription" rows="4" maxlength="280" placeholder="Add enough detail to make the next step obvious."></textarea>
+            </label>
+
+            <div class="inline-fields">
+              <label class="field">
+                <span>Priority</span>
+                <select id="taskPriority">
+                  <option value="low">Low</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="high">High</option>
+                </select>
+              </label>
+
+              <div class="form-actions">
+                <button id="submitButton" type="submit">Create task</button>
+                <button id="cancelEditButton" class="ghost-button" type="button" hidden>Cancel edit</button>
+              </div>
+            </div>
+          </form>
+          <p class="help-text">Only title is required. Add description and priority when you need more context.</p>
+          <div id="message" class="message" aria-live="polite"></div>
+        </article>
+
+        <article class="card stats">
+          <div class="metric">
+            <span id="totalCount">0</span>
+            <label>Total</label>
+          </div>
+          <div class="metric">
+            <span id="openCount">0</span>
+            <label>Open</label>
+          </div>
+          <div class="metric">
+            <span id="doneCount">0</span>
+            <label>Done</label>
+          </div>
+          <div class="metric">
+            <span id="highCount">0</span>
+            <label>High priority</label>
+          </div>
+        </article>
+      </section>
+
+      <section class="card list-card">
+        <div class="section-head">
+          <div>
+            <h2>Tasks</h2>
+            <p>Search, filter, edit, toggle, or clear completed work.</p>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <label class="toolbar-field toolbar-search">
+            <span>Search</span>
+            <input id="searchInput" type="search" placeholder="Search titles or descriptions" autocomplete="off" />
+          </label>
+
+          <label class="toolbar-field">
+            <span>Status</span>
+            <select id="statusFilter">
+              <option value="all" selected>All</option>
+              <option value="open">Open</option>
+              <option value="completed">Completed</option>
+            </select>
+          </label>
+
+          <label class="toolbar-field">
+            <span>Priority</span>
+            <select id="priorityFilter">
+              <option value="all" selected>All</option>
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+            </select>
+          </label>
+
+          <button id="resetFiltersButton" class="ghost-button clear-button" type="button">Reset filters</button>
+          <button id="clearCompletedButton" class="ghost-button clear-button" type="button">Clear completed</button>
+        </div>
+
+        <div id="taskList" class="task-list"></div>
+        <p id="emptyState" class="empty-state">No tasks yet. Add the first one above.</p>
+      </section>
+    </main>
+  </body>
+</html>
