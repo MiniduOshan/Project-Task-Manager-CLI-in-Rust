@@ -7,7 +7,7 @@ const cancelEditButton = document.getElementById("cancelEditButton");
 const formTitle = document.getElementById("formTitle");
 const taskList = document.getElementById("taskList");
 const emptyState = document.getElementById("emptyState");
-const message = document.getElementById("message");
+const toastContainer = document.getElementById("toastContainer");
 const totalCount = document.getElementById("totalCount");
 const openCount = document.getElementById("openCount");
 const doneCount = document.getElementById("doneCount");
@@ -35,9 +35,27 @@ let stats = {
 let editingTaskId = null;
 let searchTimer = null;
 
-function setMessage(text, kind = "info") {
-  message.textContent = text;
-  message.style.color = kind === "error" ? "var(--danger)" : "var(--muted)";
+/**
+ * Modern Toast Notifications
+ */
+function showToast(text, kind = "success") {
+  const toast = document.createElement("div");
+  toast.className = `toast ${kind}`;
+  
+  const iconName = kind === "error" ? "alert-circle" : (kind === "success" ? "check-circle" : "info");
+  toast.innerHTML = `
+    <i data-lucide="${iconName}"></i>
+    <span>${text}</span>
+  `;
+  
+  toastContainer.appendChild(toast);
+  lucide.createIcons({ props: { size: 18 } });
+  
+  setTimeout(() => {
+    toast.style.transform = "translateX(120%)";
+    toast.style.opacity = "0";
+    setTimeout(() => toast.remove(), 300);
+  }, 3500);
 }
 
 function capitalize(value) {
@@ -45,10 +63,7 @@ function capitalize(value) {
 }
 
 function formatTimestamp(timestamp) {
-  if (!timestamp) {
-    return "just now";
-  }
-
+  if (!timestamp) return "just now";
   return new Intl.DateTimeFormat(undefined, {
     month: "short",
     day: "numeric",
@@ -59,19 +74,9 @@ function formatTimestamp(timestamp) {
 
 function buildQueryString() {
   const params = new URLSearchParams();
-
-  if (filters.search) {
-    params.set("search", filters.search);
-  }
-
-  if (filters.status !== "all") {
-    params.set("status", filters.status);
-  }
-
-  if (filters.priority !== "all") {
-    params.set("priority", filters.priority);
-  }
-
+  if (filters.search) params.set("search", filters.search);
+  if (filters.status !== "all") params.set("status", filters.status);
+  if (filters.priority !== "all") params.set("priority", filters.priority);
   const query = params.toString();
   return query ? `?${query}` : "";
 }
@@ -79,8 +84,11 @@ function buildQueryString() {
 function updateComposerState() {
   const editing = editingTaskId !== null;
   formTitle.textContent = editing ? "Edit task" : "Add task";
-  submitButton.textContent = editing ? "Save changes" : "Create task";
+  submitButton.innerHTML = editing 
+    ? `<i data-lucide="save"></i> Save changes` 
+    : `<i data-lucide="plus"></i> Create task`;
   cancelEditButton.hidden = !editing;
+  lucide.createIcons();
 }
 
 function resetEditor() {
@@ -105,14 +113,15 @@ function updateFilterControls() {
 }
 
 function updateStats() {
+  // Animate numbers if possible, but keep it simple
   totalCount.textContent = stats.total;
   openCount.textContent = stats.open;
   doneCount.textContent = stats.completed;
   highCount.textContent = stats.high_priority;
-  clearCompletedButton.textContent = stats.completed
-    ? `Clear completed (${stats.completed})`
-    : "Clear completed";
+  
+  clearCompletedButton.innerHTML = `<i data-lucide="trash-2"></i> Clear completed ${stats.completed ? `(${stats.completed})` : ""}`;
   clearCompletedButton.disabled = stats.completed === 0;
+  lucide.createIcons();
 }
 
 function updateEmptyState() {
@@ -120,7 +129,7 @@ function updateEmptyState() {
   emptyState.style.display = tasks.length ? "none" : "block";
   emptyState.textContent = hasFilters
     ? "No tasks match the current filters."
-    : "No tasks yet. Add the first one above.";
+    : "Your workspace is clear. Add a task to get started.";
 }
 
 function createBadge(label, modifier) {
@@ -169,7 +178,7 @@ function renderTasks() {
 
     const meta = document.createElement("div");
     meta.className = "task-meta";
-    meta.textContent = `Created ${formatTimestamp(task.created_at)} · Updated ${formatTimestamp(task.updated_at)}`;
+    meta.innerHTML = `<i data-lucide="calendar" size="12"></i> ${formatTimestamp(task.created_at)}`;
 
     body.append(topRow, meta);
 
@@ -179,25 +188,30 @@ function renderTasks() {
     const toggleButton = document.createElement("button");
     toggleButton.type = "button";
     toggleButton.className = "ghost-button small-button";
-    toggleButton.textContent = task.completed ? "Mark open" : "Mark done";
+    toggleButton.innerHTML = task.completed 
+      ? `<i data-lucide="rotate-ccw"></i> Open` 
+      : `<i data-lucide="check"></i> Done`;
     toggleButton.addEventListener("click", () => toggleTask(task.id));
 
     const editButton = document.createElement("button");
     editButton.type = "button";
     editButton.className = "ghost-button small-button";
-    editButton.textContent = "Edit";
+    editButton.innerHTML = `<i data-lucide="edit-3"></i> Edit`;
     editButton.addEventListener("click", () => startEditing(task));
 
     const removeButton = document.createElement("button");
     removeButton.type = "button";
     removeButton.className = "danger-button small-button";
-    removeButton.textContent = "Delete";
+    removeButton.innerHTML = `<i data-lucide="trash"></i>`;
+    removeButton.title = "Delete Task";
     removeButton.addEventListener("click", () => deleteTask(task.id));
 
     actions.append(toggleButton, editButton, removeButton);
     item.append(body, actions);
     taskList.appendChild(item);
   });
+  
+  lucide.createIcons({ props: { size: 16 } });
 }
 
 async function requestJson(url, options = {}) {
@@ -225,60 +239,54 @@ async function requestJson(url, options = {}) {
 }
 
 async function loadDashboard() {
-  const [loadedTasks, loadedStats] = await Promise.all([
-    requestJson(`/api/tasks${buildQueryString()}`),
-    requestJson("/api/stats"),
-  ]);
+  try {
+    const [loadedTasks, loadedStats] = await Promise.all([
+      requestJson(`/api/tasks${buildQueryString()}`),
+      requestJson("/api/stats"),
+    ]);
 
-  tasks = loadedTasks;
-  stats = loadedStats;
-  renderTasks();
-  updateStats();
-  updateFilterControls();
+    tasks = loadedTasks;
+    stats = loadedStats;
+    renderTasks();
+    updateStats();
+    updateFilterControls();
+  } catch (error) {
+    showToast(error.message, "error");
+  }
 }
 
 async function toggleTask(id) {
   try {
     await requestJson(`/api/tasks/${id}/toggle`, { method: "PATCH" });
     await loadDashboard();
-    setMessage("Task updated.");
+    showToast("Status updated.");
   } catch (error) {
-    setMessage(error.message, "error");
+    showToast(error.message, "error");
   }
 }
 
 async function deleteTask(id) {
-  if (!window.confirm("Delete this task? This action cannot be undone.")) {
-    return;
-  }
-
   try {
     await requestJson(`/api/tasks/${id}`, { method: "DELETE" });
     if (editingTaskId === id) {
       resetEditor();
     }
     await loadDashboard();
-    setMessage("Task deleted.");
+    showToast("Task removed.", "info");
   } catch (error) {
-    setMessage(error.message, "error");
+    showToast(error.message, "error");
   }
 }
 
 async function clearCompletedTasks() {
-  if (!stats.completed) {
-    return;
-  }
-
-  if (!window.confirm(`Clear ${stats.completed} completed task(s)?`)) {
-    return;
-  }
+  if (!stats.completed) return;
 
   try {
     const result = await requestJson("/api/tasks/completed", { method: "DELETE" });
     await loadDashboard();
-    setMessage(result?.message || "Completed tasks cleared.");
+    showToast(result?.message || "Cleared closed tasks.");
   } catch (error) {
-    setMessage(error.message, "error");
+    showToast(error.message, "error");
   }
 }
 
@@ -289,7 +297,7 @@ function startEditing(task) {
   taskPriority.value = task.priority;
   updateComposerState();
   taskInput.focus();
-  setMessage("Editing selected task.");
+  showToast("Ready to edit.", "info");
 }
 
 taskForm.addEventListener("submit", async (event) => {
@@ -297,7 +305,7 @@ taskForm.addEventListener("submit", async (event) => {
 
   const title = taskInput.value.trim();
   if (!title) {
-    setMessage("Enter a task title first.", "error");
+    showToast("Task title is required.", "error");
     taskInput.focus();
     return;
   }
@@ -325,16 +333,16 @@ taskForm.addEventListener("submit", async (event) => {
 
     resetEditor();
     await loadDashboard();
-    setMessage(isEditing ? "Task updated." : "Task added.");
+    showToast(isEditing ? "Task updated." : "Task created.");
     taskInput.focus();
   } catch (error) {
-    setMessage(error.message, "error");
+    showToast(error.message, "error");
   }
 });
 
 cancelEditButton.addEventListener("click", () => {
   resetEditor();
-  setMessage("Edit cancelled.");
+  showToast("Edit cancelled.", "info");
 });
 
 searchInput.addEventListener("input", () => {
@@ -342,28 +350,26 @@ searchInput.addEventListener("input", () => {
   updateFilterControls();
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => {
-    loadDashboard().catch((error) => setMessage(error.message, "error"));
-  }, 180);
+    loadDashboard();
+  }, 300);
 });
 
 statusFilter.addEventListener("change", () => {
   filters.status = statusFilter.value;
   updateFilterControls();
-  loadDashboard().catch((error) => setMessage(error.message, "error"));
+  loadDashboard();
 });
 
 priorityFilter.addEventListener("change", () => {
   filters.priority = priorityFilter.value;
   updateFilterControls();
-  loadDashboard().catch((error) => setMessage(error.message, "error"));
+  loadDashboard();
 });
 
 resetFiltersButton.addEventListener("click", () => {
   resetFilters();
   updateFilterControls();
-  loadDashboard()
-    .then(() => setMessage("Filters reset."))
-    .catch((error) => setMessage(error.message, "error"));
+  loadDashboard().then(() => showToast("Filters reset.", "info"));
 });
 
 clearCompletedButton.addEventListener("click", clearCompletedTasks);
@@ -371,7 +377,7 @@ clearCompletedButton.addEventListener("click", clearCompletedTasks);
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && editingTaskId !== null) {
     resetEditor();
-    setMessage("Edit cancelled.");
+    showToast("Edit cancelled.", "info");
   }
 
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
@@ -385,13 +391,15 @@ async function checkHealth() {
   try {
     const response = await fetch("/api/health", { headers: { Accept: "application/json" } });
     const data = await response.json();
-    healthText.textContent = data.message === "ok" ? "Backend online" : "Backend responding";
+    healthText.textContent = data.message === "ok" ? "System Stable" : "System High Latency";
   } catch {
-    healthText.textContent = "Backend unavailable";
+    healthText.textContent = "System Offline";
   }
 }
 
+// Initialize
 updateComposerState();
 updateFilterControls();
 checkHealth();
-loadDashboard().catch((error) => setMessage(error.message, "error"));
+loadDashboard();
+lucide.createIcons();
